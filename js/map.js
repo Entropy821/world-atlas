@@ -18,12 +18,13 @@ function gridLines(){const f=[];const L=(c,n)=>f.push({type:'Feature',properties
 const empty={type:'FeatureCollection',features:[]};
 
 /* One basemap at a time. Everything else is a layer that draws on top of it. */
-const BASE={relief:['Relief',['relief']],sat:['Satellite',['satBase','sat']],topo:['Topographic',['topo'],1],air:['Québec air photos',['satBase','sat','air'],1],countries:['Political',['countries']],time:['Time zones',['zones','zoneLine']],stat:['Statistics',['stat']]};
+const BASE={relief:['Relief',['relief']],sat:['Satellite',['satBase','sat']],basic:['Basic',['basic']],topo:['Topographic',['topo'],1],air:['Québec air photos',['satBase','sat','air'],1],countries:['Political',['countries']],time:['Time zones',['zones','zoneLine','zl']]};
+const STAT_IDS=['stat'],POLITICAL=['regL0','regL1','regL2','regN','disF','disE','disL','disSel','disP','disN'];
 const BASES=Object.keys(BASE).filter(k=>!(framed&&BASE[k][2]));
-const LAYERS={names:['Country names',['names'],'Aa'],borders:['Borders',['borders'],'#4a3b45'],cities:['Cities',['cityD','cityL'],'o#b3124f'],rivers:['Rivers and lakes',['rivers','lakes','riverL'],'#3f86a8'],peaks:['Peaks and elevations',['peakL'],'▲'],forms:['Landforms and seas',['formL'],'<em>Aa</em>'],zoneL:['Time zones',['zoneO','zl'],'+5'],plates:['Tectonic plates',['plates'],'#e0245e'],grid:['Latitude and longitude',['grid','gridL'],'#23424f'],wp:['My waypoints',['wpD','wpL'],'o#1673d1'],trk:['My tracks',['trkC','trk'],'#1673d1']};
-const IN_TOPO=['names','borders','cities','rivers']; // already printed on the topographic map
+const LAYERS={names:['Country names',['names'],'Aa'],borders:['Borders',['borders'],'#4a3b45'],cities:['Cities',['cityD','cityL'],'o#b3124f'],rivers:['Rivers and lakes',['rivers','lakes','riverL'],'#3f86a8'],peaks:['Peaks and elevations',['peakL'],'▲'],forms:['Landforms and seas',['formL'],'<em>Aa</em>'],plates:['Tectonic plates',['plates'],'#e0245e'],grid:['Latitude and longitude',['grid','gridL'],'#23424f'],wp:['My waypoints',['wpD','wpL'],'o#1673d1'],trk:['My tracks',['trkC','trk'],'#1673d1']};
+const PRINTED=['names','borders','cities','rivers'],hasPrinted=k=>base==='topo'||base==='basic'; // these basemaps already show them
 const old=store.get('stack',null),oldShow=store.get('show',{}); // settings from before basemaps existed
-const show=Object.assign({names:true,borders:true,cities:true,rivers:true,peaks:!!oldShow.peaks,forms:!!oldShow.forms,zoneL:false,plates:!!oldShow.plates,grid:!!oldShow.grid,wp:true,trk:true},store.get('layers',{}));
+const show=Object.assign({names:true,borders:true,cities:true,rivers:true,peaks:!!oldShow.peaks,forms:!!oldShow.forms,plates:!!oldShow.plates,grid:!!oldShow.grid,wp:true,trk:true},store.get('layers',{}));
 let base=store.get('base',null);if(!BASES.includes(base))base=old?.find(l=>l.on&&BASES.includes(l.k))?.k||'relief';
 const mapSt=store.get('maps',null)||Object.fromEntries((old||[]).filter(l=>String(l.k).startsWith('imp-')).map(l=>[l.k,{on:l.on,o:l.o}]));
 // Québec's photo service answers with a blurry world map outside the province, so tiles that don't touch it are never requested.
@@ -33,7 +34,8 @@ const inQC=([x,y])=>QC.some(g=>{let c=false;for(let i=0,j=g.length-1;i<g.length;
 const tileInQC=(z,x,y)=>{const n=2**z;for(let i=0;i<=4;i++)for(let j=0;j<=4;j++)if(inQC([(x+i/4)/n*360-180,Math.atan(Math.sinh(Math.PI*(1-2*(y+j/4)/n)))*180/Math.PI]))return true;return false};
 function setBase(k){base=k;paint()}
 
-function initMap(borders){
+let bordersData;
+function initMap(borders){bordersData=borders;
  // relief tiles are stored in packs of 16 (zooms 0-2 share one)
  const packs={},pack=n=>packs[n]??=fetch('relief/'+n+'.json').then(r=>{if(!r.ok)throw Error('relief '+r.status);return r.json()}).catch(e=>{delete packs[n];throw e});
  maplibregl.addProtocol('satb',async p=>({data:Uint8Array.from(atob((await lazy('satellite'))[p.url.slice(7)]),c=>c.charCodeAt(0)).buffer}));
@@ -44,6 +46,7 @@ function initMap(borders){
   borders:{type:'geojson',data:borders,tolerance:.3},zones:{type:'geojson',data:empty},plates:{type:'geojson',data:empty},rivers:{type:'geojson',data:empty},lakes:{type:'geojson',data:empty},grid:{type:'geojson',data:gridLines()},
   names:{type:'geojson',data:fc(C,c=>pt(...c.ll,{id:c.id,n:c.n,r:c.rank}))},cities:{type:'geojson',data:empty},peaks:{type:'geojson',data:empty},forms:{type:'geojson',data:empty},zl:{type:'geojson',data:empty},wp:{type:'geojson',data:empty},trk:{type:'geojson',data:empty},draw:{type:'geojson',data:empty},me:{type:'geojson',data:empty}};
  src.satBase={type:'raster',tiles:['satb://{z}/{x}-{y}'],tileSize:512,maxzoom:2};
+ Object.assign(src,basicSources(),{reg:{type:'geojson',data:empty},regN:{type:'geojson',data:empty},disF:{type:'geojson',data:empty},disL:{type:'geojson',data:empty},disP:{type:'geojson',data:empty}});
  if(!framed)src.sat={type:'raster',tiles:['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/g/{z}/{y}/{x}.jpg'],tileSize:256,minzoom:3,maxzoom:15},src.air={type:'raster',tiles:['qcair://{z}/{x}/{y}'],tileSize:256,minzoom:10,maxzoom:20,bounds:[-79.8,44.9,-57,52.6]},src.topo={type:'raster',tiles:['a','b','c'].map(s=>`https://${s}.tile.opentopomap.org/{z}/{x}/{y}.png`),tileSize:256,maxzoom:17};
  const line=(id,source,color,width,more={})=>({id,type:'line',source,layout:{'line-join':'round'},paint:{'line-color':color,'line-width':width,...more}});
  map=new maplibregl.Map({container:'map',attributionControl:false,center:store.get('c',[-60,35]),zoom:store.get('z',1.15),maxZoom:18,dragRotate:false,pitchWithRotate:false,fadeDuration:calm?0:200,
@@ -56,17 +59,25 @@ function initMap(borders){
   {id:'countries',type:'fill',source:'borders',layout:{visibility:'none'},paint:{'fill-color':colours()}},
   {id:'zones',type:'fill',source:'zones',layout:{visibility:'none'},paint:{'fill-color':['get','c'],'fill-antialias':false}},
   line('zoneLine','zones','#ffffff',1),
+  ...basicLayers(),
   {id:'stat',type:'fill',source:'borders',layout:{visibility:'none'},paint:{'fill-color':'#ddd'}},
   {id:'lakes',type:'fill',source:'lakes',paint:{'fill-color':'#9cc6da'}}, // everything from here up stays above the basemap
   line('rivers','rivers','#3f86a8',['interpolate',['linear'],['zoom'],1,.4,6,1.8]),
   line('borders','borders','#4a3b45',['interpolate',['linear'],['zoom'],1,.5,6,1.5],{'line-opacity':.75}),
-  line('zoneO','zones','#7a0f3a',1.4,{'line-dasharray':[3,2]}),
   line('grid','grid','#23424f',.7,{'line-opacity':.45}),
+  ...[[0,3],[1,4.6],[2,6.2]].map(([g,z])=>({...line('regL'+g,'reg','#5d4a57',['interpolate',['linear'],['zoom'],3,.5,8,1.3],{'line-opacity':['interpolate',['linear'],['zoom'],z,0,z+.6,.7],'line-dasharray':[4,2]}),filter:['==',['get','g'],g],minzoom:z})),
+  {id:'disF',type:'fill',source:'disF',paint:{'fill-pattern':'hatch'}},
+  line('disE','disF','#b3124f',1.2),
+  {...line('disSel','disF','#b3124f',3.5),filter:['==',['get','i'],-1]},
+  line('disL','disL','#b3124f',2,{'line-dasharray':[2.5,1.8]}),
   line('plates','plates',['match',['get','t'],'subduction','#8a0f3f','#e0245e'],['match',['get','t'],'subduction',3.4,2]),
   {id:'gridL',type:'symbol',source:'grid',layout:{'symbol-placement':'line','text-field':['get','n'],'text-font':FT,'text-size':11,'symbol-spacing':400},paint:{'text-color':'#23424f',...halo}},
   {id:'riverL',type:'symbol',source:'rivers',minzoom:4,layout:{'symbol-placement':'line','text-field':['get','n'],'text-font':FI,'text-size':12},paint:{'text-color':'#1d5f80',...halo}},
   {id:'formL',type:'symbol',source:'forms',filter:['<=',['get','z'],['+',['zoom'],1.5]],layout:{'text-field':['get','n'],'text-font':FI,'text-size':['interpolate',['linear'],['zoom'],1,11,6,15],'text-max-width':7,'text-letter-spacing':.06,'symbol-sort-key':['get','z']},paint:{'text-color':['match',['get','w'],1,'#154f70','#5a3a1c'],...halo}},
   {id:'peakL',type:'symbol',source:'peaks',filter:['<=',['get','z'],['+',['zoom'],1]],layout:{'text-field':['concat','▲\n',['get','n'],'\n',['get','e'],' m'],'text-font':FT,'text-size':11.5,'text-anchor':'top','text-offset':[0,-.6],'symbol-sort-key':['-',0,['get','e']]},paint:{'text-color':'#5b2413',...halo}},
+  {id:'regN',type:'symbol',source:'regN',filter:['>=',['zoom'],['match',['get','g'],0,3.4,1,5,6.6]],layout:{'text-field':['get','n'],'text-font':FT,'text-size':['interpolate',['linear'],['zoom'],3,10.5,8,14],'text-max-width':7,'symbol-sort-key':['-',0,['get','a']]},paint:{'text-color':'#5d4a57',...halo}},
+  {id:'disP',type:'circle',source:'disP',minzoom:1.5,paint:{'circle-radius':['interpolate',['linear'],['zoom'],2,3.5,6,6],'circle-color':'#fff','circle-stroke-color':'#b3124f','circle-stroke-width':2}},
+  {id:'disN',type:'symbol',source:'disP',minzoom:4,layout:{'text-field':['get','n'],'text-font':FT,'text-size':12.5,'text-max-width':9,'text-anchor':'top','text-offset':[0,.6]},paint:{'text-color':'#8d0d3e',...halo}},
   {id:'cityD',type:'circle',source:'cities',filter:['<=',['get','z'],['+',['zoom'],.6]],minzoom:2.6,paint:{'circle-radius':['case',['==',['get','k'],1],3.6,2.6],'circle-color':['case',['==',['get','k'],1],'#b3124f','#fff'],'circle-stroke-color':'#1d2b31','circle-stroke-width':1}},
   {id:'names',type:'symbol',source:'names',filter:['<=',['get','r'],['+',['*',['zoom'],1.25],1]],layout:{'text-field':['get','n'],'text-font':FT,'text-size':['interpolate',['linear'],['zoom'],1,['-',14,['get','r']],5,['-',21,['get','r']]],'text-max-width':7,'text-variable-anchor':['center','top','bottom'],'text-radial-offset':.75,'symbol-sort-key':['get','r']},paint:{'text-color':'#14242b',...halo}},
   {id:'cityL',type:'symbol',source:'cities',filter:['<=',['get','z'],['+',['zoom'],.6]],minzoom:2.6,layout:{'text-field':['get','n'],'text-font':FT,'text-size':12.5,'text-variable-anchor':['left','right','top','bottom'],'text-radial-offset':.55,'symbol-sort-key':['-',0,['get','p']]},paint:{'text-color':'#1d2b31',...halo}},
@@ -79,40 +90,43 @@ function initMap(borders){
   {id:'meA',type:'fill',source:'me',filter:['==',['geometry-type'],'Polygon'],paint:{'fill-color':'#1673d1','fill-opacity':.16}},
   {id:'meD',type:'circle',source:'me',filter:['==',['geometry-type'],'Point'],paint:{'circle-radius':8,'circle-color':'#1673d1','circle-stroke-color':'#fff','circle-stroke-width':3}}
  ]}});
- map.touchZoomRotate.disableRotation();
+ addHatch();map.touchZoomRotate.disableRotation();
  map.addControl(new maplibregl.ScaleControl({maxWidth:90}),'bottom-left');
  map.on('moveend',()=>{store.set('c',map.getCenter().toArray());store.set('z',map.getZoom())});
- map.on('click',e=>fieldTap(e)||closePanel()||tap(e));
+ map.on('click',e=>fieldTap(e)||closePanel()||(statMode?statTap(e):tap(e)));
  holdToMark();
  map.on('error',e=>console.warn(e.error?.message||e));
- addMapProtocol();self.atlasMap=map;
+ addMapProtocol();basicWatch();self.atlasMap=map;
 }
 const vis=(id,v)=>map.getLayer(id)&&map.setLayoutProperty(id,'visibility',v?'visible':'none');
 const shown={};
 async function fill(src,name,make){if(shown[src])return;shown[src]=1;try{map.getSource(src).setData(make(await lazy(name)))}catch(e){shown[src]=0;console.warn(e)}}
-const CREDIT={sat:framed?'NASA Blue Marble':'EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2025), NASA Blue Marble',air:'Air photos 2002–2020 © Gouvernement du Québec (CC BY 4.0). Elsewhere: EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2025)',topo:'© OpenStreetMap contributors, SRTM. Style © OpenTopoMap (CC BY-SA)'};
+const CREDIT={basic:'OpenFreeMap © OpenMapTiles, data from OpenStreetMap',countries:'Hatching, dots and dashed lines mark disputed places. Tap one for details.',sat:framed?'NASA Blue Marble':'EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2025), NASA Blue Marble',air:'Air photos 2002–2020 © Gouvernement du Québec (CC BY 4.0). Elsewhere: EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2025)',topo:'© OpenStreetMap contributors, SRTM. Style © OpenTopoMap (CC BY-SA)'};
 function setMapOpacity(id){const o=mapSt[id].o;for(const i of[id,id+'-l',id+'-p']){const t=map.getLayer(i)?.type;for(const p of{raster:['raster-opacity'],fill:['fill-opacity'],line:['line-opacity'],circle:['circle-opacity','circle-stroke-opacity']}[t]||[])map.setPaintProperty(i,p,o)}}
 function paint(){
  if(!map?.getLayer('sea'))return;
- store.set('base',base);store.set('layers',show);store.set('maps',mapSt);store.set('stat',stat);
- const topo=base==='topo',photo=base==='sat'||base==='air',time=base==='time';
- const onBase=new Set(BASE[base][1]);for(const[,ids]of Object.values(BASE))for(const id of ids)vis(id,onBase.has(id));
- for(const[k,[,ids]]of Object.entries(LAYERS))for(const id of ids)vis(id,show[k]&&!(topo&&IN_TOPO.includes(k)));
- vis('zl',time||show.zoneL);vis('zoneO',show.zoneL&&!time);
- vis('lakes',show.rivers&&!photo&&!topo&&base!=='relief');if(photo)vis('rivers',false);
- map.setPaintProperty('borders','line-color',photo?'#ffffff':'#4a3b45');
- for(const id of maps.keys()){for(const i of[id,id+'-l',id+'-p'])vis(i,mapSt[id].on);setMapOpacity(id)}
- if(base==='stat'){const k=classes(stat),f=S[stat][1];map.setPaintProperty('stat','fill-color',['match',['get','id'],...ranked(stat).flatMap(c=>[c.id,k.col(c.s[stat][0])]),'#d5d9da']);
-  $('legend').innerHTML=`<b>${S[stat][0]}</b>`+k.cols.map((c,i)=>`<span><i style="background:${c}"></i>${i?f(k.cut[i-1])+' and up':'under '+f(k.cut[0])}</span>`).reverse().join('')+'<span><i style="background:#d5d9da"></i>No data</span>'}
- $('legend').hidden=base!=='stat';$('attr').textContent=CREDIT[base]||'';document.body.classList.toggle('credit',!!CREDIT[base]);
- if(time||show.zoneL)fill('zones','zones',d=>{for(const f of d.features)f.properties.c=zoneCol(offset(f.properties.tzid));return d}),fill('zl','zonepoints',d=>fc(d,z=>pt(z[1],z[2],{n:utc(offset(z[0])).replace('UTC','')})));
- if(show.rivers)fill('rivers','rivers',d=>d),fill('lakes','lakes',d=>d);
+ store.set('base',base);store.set('layers',show);store.set('maps',mapSt);store.set('statK',stat);
+ const topo=base==='topo',photo=base==='sat'||base==='air',gap=base==='basic'&&basicGap,st=statMode;
+ const onBase=new Set(st?STAT_IDS:BASE[base][1]);for(const id of[...Object.values(BASE).flatMap(b=>b[1]),...STAT_IDS])if(id!=='basic')vis(id,onBase.has(id));
+ showBasic(!st&&base==='basic',gap);
+ for(const[k,[,ids]]of Object.entries(LAYERS))for(const id of ids)vis(id,st?k==='names'||k==='borders':PRINTED.includes(k)&&hasPrinted()?gap:show[k]);
+ for(const id of POLITICAL)vis(id,!st&&base==='countries');
+ vis('lakes',(st||show.rivers)&&!photo&&!hasPrinted()&&base!=='relief'||st);if(photo&&!st)vis('rivers',false);
+ map.setPaintProperty('borders','line-color',photo&&!st?'#ffffff':'#4a3b45');
+ for(const id of maps.keys()){for(const i of[id,id+'-l',id+'-p'])vis(i,mapSt[id].on&&!st);setMapOpacity(id)}
+ if(st)paintStat();
+ $('attr').textContent=st?'':CREDIT[base]||'';document.body.classList.toggle('credit',!st&&!!CREDIT[base]);
+ if(base==='time')fill('zones','zones',d=>{for(const f of d.features)f.properties.c=zoneCol(offset(f.properties.tzid));return d}),fill('zl','zonepoints',d=>fc(d,z=>pt(z[1],z[2],{n:utc(offset(z[0])).replace('UTC','')})));
+ if(base==='countries'){regions().then(r=>{if(shown.reg)return;shown.reg=1;map.getSource('reg').setData(r.lines)}).catch(e=>console.warn(e));fill('regN','regionnames',d=>fc(d,r=>pt(r[1],r[2],{n:r[0],g:r[3],a:r[4]})));
+  fill('disF','disputeareas',d=>d);fill('disL','disputelines',d=>d);fill('disP','disputes',d=>fc(d,(x,i)=>pt(x[5],x[6],{n:x[0],i})))}
+ if(gap)fillBasicGap();
+ if(show.rivers||gap||st)fill('rivers','rivers',d=>d),fill('lakes','lakes',d=>d);
  if(show.plates)fill('plates','plates',d=>d);
- if(show.cities)fill('cities','cities',d=>fc(d,(c,i)=>pt(c[3],c[4],{n:c[0],p:c[5],k:c[6],z:c[7],i})));
+ if(show.cities||gap)fill('cities','cities',d=>fc(d,(c,i)=>pt(c[3],c[4],{n:c[0],p:c[5],k:c[6],z:c[7],i})));
  if(show.peaks)fill('peaks','peaks',d=>fc(d,(p,i)=>pt(p[3],p[4],{n:p[0],e:p[5],z:p[6],i})));
  if(show.forms)fill('forms','landforms',d=>fc(d,(p,i)=>pt(p[3],p[4],{n:p[0],z:p[5],w:p[6],i})));
 }
-setInterval(()=>{if(shown.zones&&new Date().getMinutes()%15===0){shown.zones=shown.zl=0;delete later.zones;if(base==='time'||show.zoneL)paint()}},60000);
+setInterval(()=>{if(shown.zones&&new Date().getMinutes()%15===0){shown.zones=shown.zl=0;delete later.zones;if(base==='time')paint()}},60000);
 
 /* ---------- tapping the map ---------- */
 const cityCard=c=>{const k=by[c[2]];showCard(`<div class="hd">${flag(c[2])}<div><h2>${esc(c[0])}</h2></div></div><p>${c[6]?'Capital, ':''}${esc(k?k.n:'')}${c[5]?', about '+big(c[5])+' people (urban area)':''}</p><p>${c[8]?clock(c[8])+', '+utc(offset(c[8]))+'</p><p>':''}${place([c[3],c[4]])}</p>${k?`<a class="go" href="#country-${c[2].toLowerCase()}">About ${esc(k.n)}</a>`:''}`)};
@@ -120,19 +134,25 @@ const peakCard=p=>showCard(`<h2>${esc(p[0])}</h2><p>${p[1]&&p[1]!==p[0]?esc(p[1]
 const kind={'Range/mtn':'Mountain range','Pen/cape':'Peninsula or cape','Geoarea':'Region'};
 const formCard=p=>showCard(`<h2>${esc(p[0])}</h2><p>${p[1]&&p[1]!==p[0]?esc(p[1])+', ':''}${esc(kind[p[2]]||p[2][0].toUpperCase()+p[2].slice(1))}</p>`);
 function countryCard(c){const t=times(c);showCard(`<div class="hd">${flag(c.id)}<div><h2>${esc(c.n)}</h2></div></div><p>${[c.cap.join(', '),c.s.pop&&big(c.s.pop[0])+' people',c.s.area&&km2(c.s.area[0])].filter(Boolean).map(esc).join(', ')}</p>${t.length?`<p>${t.length===1?clock(t[0][1])+', '+utc(t[0][0]):t.length+' time zones'}</p>`:''}<a class="go" href="#country-${c.id.toLowerCase()}">Open country page</a>`)}
-async function tap(e){
- const p=e.point,box=[[p.x-12,p.y-12],[p.x+12,p.y+12]],q=(ls,a=box)=>map.queryRenderedFeatures(a,{layers:ls.filter(l=>map.getLayer(l)&&map.getLayoutProperty(l,'visibility')!=='none')})[0],ll=e.lngLat.wrap().toArray();let f;
- if(f=q(['wpD','wpL','trk']))return itemCard(items.get(f.properties.id));
- if(base==='time'&&(f=q(['zones'],p))){const z=f.properties.tzid,o=offset(z),c=by[q(['hit'],p)?.properties.id];return showCard(`<h2>${utc(o)}</h2><p>${clock(z)}, same clock as ${esc(z.split('/').pop().replace(/_/g,' '))}</p><p>${c?esc(c.n)+'</p><p>':''}${place(ll)}</p>${c?`<a class="go" href="#country-${c.id.toLowerCase()}">About ${esc(c.n)}</a>`:''}`)}
- if(f=q(['peakL']))return peakCard((await lazy('peaks'))[f.properties.i]);
- if(f=q(['cityD','cityL']))return cityCard((await lazy('cities'))[f.properties.i]);
- if(f=q(['plates']))return showCard(`<h2>${esc(f.properties.a)} – ${esc(f.properties.b)}</h2><p>${f.properties.t?'Subduction boundary':'Plate boundary'} between the two plates</p><p>${place(ll)}</p>`);
- if(f=q(['names']))return countryCard(by[f.properties.id],ll);
- if(f=q(['formL']))return formCard((await lazy('landforms'))[f.properties.i]);
- // Bare ground opens a country only on the overview maps. Up close, or on photos and topo sheets, an empty tap does nothing.
- if(map.getZoom()>6.5||['sat','air','topo'].includes(base))return;
- f=q(['hit'],p);const c=f&&by[f.properties.id];if(c)countryCard(c,ll);
-}
+const under=(p,ls,r=12)=>map.queryRenderedFeatures(r?[[p.x-r,p.y-r],[p.x+r,p.y+r]]:p,{layers:ls.filter(l=>map.getLayer(l)&&map.getLayoutProperty(l,'visibility')!=='none')})[0];
+/* What one tap does depends on the basemap. Your own waypoints and tracks always open.
+   Political: disputed places. The other basemaps have nothing yet: add an entry here to give one a behaviour. */
+const TAP={
+ async countries(p){const f=under(p,['disP','disN'])||under(p,['disF'],0)||under(p,['disL'],8);if(!f)return;const L=await lazy('disputes');let i=f.properties.i;
+  if(i===undefined){const c=map.unproject(p);let d=1/0;L.forEach((x,k)=>{const q=dist([c.lng,c.lat],[x[5],x[6]]);if(q<d){d=q;i=k}});if(d>6e5)return} // a dashed line: show the nearest dispute
+  disputeCard(L[i],i)}};
+function tap(e){const f=under(e.point,['wpD','wpL','trk']);if(f)return itemCard(items.get(f.properties.id));TAP[base]?.(e.point)}
+function disputeCard(x,i){map.setFilter('disSel',['==',['get','i'],i]);
+ showCard(`<h2>${esc(x[0])}</h2><p>${esc(x[1])}</p><dl><div><dt>Held by</dt><dd>${esc(x[2])}</dd></div><div><dt>Claimed by</dt><dd>${esc(x[3])}</dd></div></dl><p class="nt">${esc(x[4])}</p><p class="fine">Written December 2026${x[7]?'. The dot marks the general area':''}.</p>`)}
+function addHatch(){const c=canvas(16,16),g=c.getContext('2d');g.strokeStyle='#b3124fcc';g.lineWidth=2.2;g.beginPath();for(const o of[-16,0,16]){g.moveTo(o-2,18);g.lineTo(o+18,-2)}g.stroke();const d=g.getImageData(0,0,16,16);map.on('styleimagemissing',e=>{if(e.id==='hatch'&&!map.hasImage('hatch'))map.addImage('hatch',d,{pixelRatio:2})})}
+
+/* ---------- regions: provinces, states and the like ---------- */
+let regP;const regions=()=>regP??=(async()=>{const[t]=await Promise.all([lazy('regions'),js('lib/topojson-client.js')]),o=Object.values(t.objects)[0],q=[0,1,2].map(g=>({type:'Feature',properties:{g},geometry:topojson.mesh(t,{type:'GeometryCollection',geometries:o.geometries.filter(x=>x.properties.g===g)},(a,b)=>a!==b&&a.properties.c===b.properties.c)}));
+ return{lines:{type:'FeatureCollection',features:q},shapes:topojson.feature(t,o).features}})().catch(e=>{regP=null;throw e});
+const inRing=([x,y],r)=>{let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const[a,b]=r[i],[d,e]=r[j];if(b>y!==e>y&&x<(d-a)*(y-b)/(e-b)+a)c=!c}return c};
+const within=(p,g)=>(g.type==='Polygon'?[g.coordinates]:g.coordinates).some(q=>inRing(p,q[0])&&!q.slice(1).some(h=>inRing(p,h)));
+async function whereIs(ll){let c=null,r=null;const b=bordersData.features.find(x=>within(ll,x.geometry));if(b)c=by[b.properties.id]||{n:b.properties.n};
+ try{r=(await regions()).shapes.find(x=>within(ll,x.geometry))?.properties}catch{}return{c,r}}
 const fly=(ll,z)=>{location.hash='map';map.flyTo({center:ll,zoom:z,duration:calm?0:1400})};
 const zoomFor=c=>{const a=c.s.area?.[0]||1e4;return Math.max(1.8,Math.min(7,9.6-Math.log10(a)*1.13))};
 
@@ -140,10 +160,11 @@ const zoomFor=c=>{const a=c.s.area?.[0]||1e4;return Math.max(1.8,Math.min(7,9.6-
 let recent=store.get('recent',[]);
 async function openSearch(){if(mode)return;hideSheet();$('card').hidden=true;panel='search';$('scrim').hidden=false;document.body.classList.add('searching');search()}
 async function buildIndex(){
- const[ci,pe,fo]=await Promise.all(['cities','peaks','landforms'].map(n=>lazy(n).catch(()=>[])));if(idx.length)return;
+ const[ci,pe,fo,di]=await Promise.all(['cities','peaks','landforms','disputes'].map(n=>lazy(n).catch(()=>[])));if(idx.length)return;
  C.forEach(c=>idx.push([norm([c.n,c.fr,c.o].join('|')),c.n,'Country or territory',c.id,()=>{fly(c.ll,zoomFor(c));countryCard(c)},0]));
  ci.forEach(c=>idx.push([norm(c[0]+'|'+c[1]),c[0],(c[6]?'Capital':'City')+(by[c[2]]?', '+by[c[2]].n:''),c[2],()=>{fly([c[3],c[4]],7);cityCard(c)},c[6]?1:2]));
  fo.forEach(p=>idx.push([norm(p[0]+'|'+p[1]),p[0],kind[p[2]]||p[2][0].toUpperCase()+p[2].slice(1),'',()=>{show.forms=true;paint();fly([p[3],p[4]],Math.min(7,p[5]+1));formCard(p)},1.5]));
+ di.forEach((x,i)=>idx.push([norm(x[0]),x[0],'Disputed place','',()=>{setBase('countries');fly([x[5],x[6]],5.5);disputeCard(x,i)},1.7]));
  pe.forEach(p=>idx.push([norm(p[0]+'|'+p[1]),p[0],m(p[5]),'',()=>{show.peaks=true;paint();fly([p[3],p[4]],7);peakCard(p)},1.6]))}
 async function search(){
  const t=norm($('q').value.trim()),h=$('hits');$('qx').hidden=!t;await buildIndex();if(panel!=='search'||norm($('q').value.trim())!==t)return;

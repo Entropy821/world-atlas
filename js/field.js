@@ -56,7 +56,10 @@ function trackLine(i){const el=[];i.pts.forEach(s=>s.forEach(p=>p[2]!=null&&el.p
 async function itemCard(i){if(!i)return;
  showCard(`<h2>${esc(i.name)}</h2>${i.kind==='wp'?`<p>${place(i.ll)}${i.ele!=null?', '+m(i.ele):''}</p>${from(i.ll)}`:`<p>${trackLine(i)}</p>`}<p>${dateOf(i.made)}</p>${i.note?`<p class="nt">${esc(i.note)}</p>`:''}<div id="ph"></div><button class="go" id="ed">Edit</button>`);
  $('ed').onclick=()=>edit(i);const b=i.photo&&await pull('photos',i.id).catch(()=>0);if(b&&$('ph')){const im=new Image;im.src=URL.createObjectURL(b);im.alt='Photo of '+i.name;$('ph').append(im)}}
-const pointCard=ll=>showCard(`<h2>Point</h2><p>${place(ll)}</p>${from(ll)}<button class="go" data-mark="${ll}">Add a waypoint here</button>`);
+async function pointCard(ll){
+ showCard(`<h2 id="pN">Point</h2><p>${place(ll)}</p>${from(ll)}<button class="go" data-mark="${ll}">Add a waypoint</button><button class="go alt" id="pS">Statistics map</button>`);
+ let c=null;$('pS').onclick=()=>openStat(c,'dens');
+ map.getSource('draw').setData(fc([ll],p=>pt(...p,{})));const n=$('pN'),w=await whereIs(ll);c=w.c;if(document.contains(n))n.textContent=[w.r?.n,c?.n].filter((v,i,a)=>v&&a.indexOf(v)===i).join(', ')||'Open water'}
 function goItem(i){location.hash='map';$('page').hidden=true;if(i.hide){i.hide=false;save(i)}if(i.kind==='wp')map.flyTo({center:i.ll,zoom:Math.max(map.getZoom(),11),duration:calm?0:1200});else{const b=new maplibregl.LngLatBounds();i.pts.flat().forEach(p=>b.extend([p[0],p[1]]));map.fitBounds(b,{padding:70,maxZoom:15,duration:calm?0:1200})}itemCard(i)}
 function newWp(ll,ele){const n=live().filter(i=>i.kind==='wp').length+1;edit({id:uid(),kind:'wp',name:'Waypoint '+n,col:store.get('col',COL[0]),note:'',ll,ele:ele??null,made:Date.now()},true)}
 function edit(i,fresh){
@@ -91,11 +94,12 @@ function drawCard(){
  const n=path.length;showCard(`<h2>${n>1?kmm(len([path])):'Measure or draw'}</h2><p>${n>1?`Last leg ${kmm(dist(path[n-2],path[n-1]))}, bearing ${Math.round(bearing(path[n-2],path[n-1]))}°`:n?'Tap the next point.':'Tap the map to add points.'}</p><div class="two" style="grid-template-columns:1fr 1fr;margin-top:12px"><button class="go alt" id="dU"${n?'':' disabled'}>Undo</button><button class="go" id="dS"${n>1?'':' disabled'}>Save as track</button></div>`);
  $('card').querySelector('.x').onclick=()=>setMode('');$('dU').onclick=()=>{path.pop();drawCard()};
  $('dS').onclick=()=>{const p=path.map(q=>[...q,null,null]);setMode('');edit({id:uid(),kind:'trk',name:'Track '+(live().filter(i=>i.kind==='trk').length+1),col:COL[1],note:'',pts:[p],made:Date.now()},true)}}
-function fieldTap(e){if(mode==='draw'){path.push(e.lngLat.wrap().toArray());drawCard();return true}if(mode==='mark')map.easeTo({center:e.lngLat});return mode==='mark'||mode==='geo'}
+function fieldTap(e){if(held){held=false;return true}if(mode==='draw'){path.push(e.lngLat.wrap().toArray());drawCard();return true}if(mode==='mark')map.easeTo({center:e.lngLat});return mode==='mark'||mode==='geo'}
+let held=false; // the finger lifting after a long press must not count as a tap
 function holdToMark(){let t,a;const c=map.getCanvasContainer(),stop=()=>clearTimeout(t);
- c.addEventListener('touchstart',e=>{stop();if(e.touches.length>1||mode)return;const b=c.getBoundingClientRect(),q=e.touches[0];a=[q.clientX,q.clientY];t=setTimeout(()=>pointCard(map.unproject([a[0]-b.left,a[1]-b.top]).wrap().toArray()),550)},{passive:true});
- c.addEventListener('touchmove',e=>{const q=e.touches[0];if(!a||Math.hypot(q.clientX-a[0],q.clientY-a[1])>9)stop()},{passive:true});c.addEventListener('touchend',stop);c.addEventListener('touchcancel',stop);
- map.on('contextmenu',e=>{if(!mode&&!('ontouchstart'in self))pointCard(e.lngLat.wrap().toArray())})}
+ c.addEventListener('touchstart',e=>{stop();if(e.touches.length>1||mode||statMode)return;const b=c.getBoundingClientRect(),q=e.touches[0];a=[q.clientX,q.clientY];t=setTimeout(()=>{held=true;pointCard(map.unproject([a[0]-b.left,a[1]-b.top]).wrap().toArray())},550)},{passive:true});
+ c.addEventListener('touchmove',e=>{const q=e.touches[0];if(!a||Math.hypot(q.clientX-a[0],q.clientY-a[1])>9)stop()},{passive:true});c.addEventListener('touchend',()=>{stop();if(held)setTimeout(()=>held=false,400)});c.addEventListener('touchcancel',stop);
+ map.on('contextmenu',e=>{if(!mode&&!statMode&&!('ontouchstart'in self))pointCard(e.lngLat.wrap().toArray())})}
 
 /* ---------- GPS ---------- */
 const gps=!framed&&navigator.geolocation||null;let me=null,watch=null,follow=false,rec=null,lock=null;
@@ -130,16 +134,18 @@ function addMenu(){
  const go=f=>()=>{hideSheet();f()};$('aW').onclick=go(startMark);$('aD').onclick=go(startDraw);$('aI').onclick=go(pickFiles);if($('aR'))$('aR').onclick=go(()=>rec?stopRec():startRec())}
 let tab='wp';
 function pageField(){
- const L=live(),n={wp:L.filter(i=>i.kind==='wp'),trk:L.filter(i=>i.kind==='trk'),map:[...maps.values()]};
- const none={wp:['No waypoints yet','Press and hold anywhere on the map, or use the + button.'],trk:['No tracks yet','Use the + button on the map to draw or record one, or import a GPX file.'],map:['No imported maps yet','Bring in a GeoPDF, GeoTIFF, KMZ, or a photo or scan of any map.']}[tab];
+ const L=live(),n={wp:L.filter(i=>i.kind==='wp'),trk:L.filter(i=>i.kind==='trk'),map:[...maps.values(),...areas.values()]};
+ const none={wp:['No waypoints yet','Press and hold anywhere on the map, or use the + button.'],trk:['No tracks yet','Use the + button on the map to draw or record one, or import a GPX file.'],map:['No maps yet','Import a GeoPDF, GeoTIFF, KMZ, or a photo of any map. To keep the Basic map offline, choose it on the map and tap Save an area offline.']}[tab];
  $('page').innerHTML=`<header><h1>Saved</h1><button class="ib" id="fI" aria-label="Import">${ico.imp}</button><button class="ib" id="fX" aria-label="Export waypoints and tracks as GPX">${ico.out}</button></header>
  ${seg('fT',[['wp','Waypoints'],['trk','Tracks'],['map','Maps']],tab)}
- <div class="list">${n[tab].map(x=>tab==='map'?`<div class="row"><button class="nm" data-z="${x.id}"><b>${esc(x.name)}</b><small>${esc(x.info)}, ${nf(x.size/1e6,1)} MB</small></button><button class="ib" data-m="${x.id}" aria-label="Options for ${esc(x.name)}">${ico.more}</button></div>`
+ <div class="list">${n[tab].map(x=>tab==='map'&&x.kind==='area'?`<div class="row"><button class="nm" data-a="${x.id}"><b>${esc(x.name)}</b><small>Basic map offline, ${x.detail}, ${nf(x.size/1e6,1)} MB</small></button><button class="ib" data-ad="${x.id}" aria-label="Options for ${esc(x.name)}">${ico.more}</button></div>`:tab==='map'?`<div class="row"><button class="nm" data-z="${x.id}"><b>${esc(x.name)}</b><small>${esc(x.info)}, ${nf(x.size/1e6,1)} MB</small></button><button class="ib" data-m="${x.id}" aria-label="Options for ${esc(x.name)}">${ico.more}</button></div>`
   :`<div class="row${x.hide?' off':''}"><i class="dot" style="background:${x.col}"></i><button class="nm" data-i="${x.id}"><b>${esc(x.name)}</b><small>${x.hide?'Hidden. ':''}${x.kind==='wp'?place(x.ll):trackLine(x)}</small></button><button class="ib" data-o="${x.id}" aria-label="Options for ${esc(x.name)}">${ico.more}</button></div>`).join('')||`<div class="none"><b>${none[0]}</b><p>${none[1]}</p></div>`}</div>
  ${gps?'':'<p class="note">This preview has no GPS. Marking by hand, drawing and importing all work.</p>'}`;
  const q=(s,f)=>$('page').querySelectorAll(s).forEach(b=>b.onclick=()=>f(b.dataset));
  $('fI').onclick=pickFiles;$('fX').onclick=exportGpx;onSeg('fT',v=>{tab=v;pageField()});
  q('[data-i]',d=>goItem(items.get(d.i)));q('[data-z]',d=>{location.hash='map';$('page').hidden=true;zoomToMap(d.z)});
+ q('[data-a]',d=>{const x=areas.get(d.a);location.hash='map';$('page').hidden=true;setBase('basic');map.fitBounds([[x.bounds[0],x.bounds[1]],[x.bounds[2],x.bounds[3]]],{duration:calm?0:1000})});
+ q('[data-ad]',d=>{openSheet(esc(areas.get(d.ad).name),`<button class="act bad" id="oD"><b>Delete</b></button>`);sure('oD',async()=>{await dropArea(d.ad);hideSheet();pageField()})});
  q('[data-o]',d=>{const i=items.get(d.o);openSheet(esc(i.name),`<button class="act" id="oE"><b>Edit</b></button><button class="act" id="oH"><b>${i.hide?'Show on the map':'Hide from the map'}</b></button><button class="act bad" id="oD"><b>Delete</b></button>`);
   $('oE').onclick=()=>edit(i);$('oH').onclick=()=>{i.hide=!i.hide;save(i);hideSheet();pageField()};
   sure('oD',async()=>{await save({id:i.id,kind:i.kind,del:true,made:i.made,name:''});wipe('photos',i.id).catch(()=>{});hideSheet();pageField()})});

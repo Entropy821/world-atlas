@@ -10,7 +10,7 @@ const js=u=>js[u]??=new Promise((ok,no)=>{const s=document.createElement('script
 class Say extends Error{} // a message meant for the person
 
 /* ---------- stored maps ---------- */
-async function loadMaps(){try{for(const x of await pullAll('maps'))maps.set(x.id,x)}catch(e){console.warn(e)}
+async function loadMaps(){try{for(const x of await pullAll('maps'))if(x.kind!=='area')maps.set(x.id,x)}catch(e){console.warn(e)}
  for(const id of Object.keys(mapSt))if(!maps.has(id))delete mapSt[id];for(const id of maps.keys())mapSt[id]??={on:true,o:1}}
 let clearPng;const emptyTile=async()=>{clearPng??=await new Promise(r=>canvas(1,1).toBlob(r));return clearPng.arrayBuffer()};
 function addMapProtocol(){maplibregl.addProtocol('imp',async p=>{const b=await pull('tiles',p.url.slice(6));

@@ -6,7 +6,7 @@ const store={get(k,d){try{return JSON.parse(localStorage.getItem('atlas.'+k))??d
 // Inside another page (the Claude preview) there is no GPS, no online tiles and no offline install.
 const framed=self!==self.top;
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
-let C=[],by={},flagIx={},idx=[],facts=null,map,stat=store.get('stat','elev'),globe=store.get('globe',true),stars=new Set(store.get('stars',[]));
+let statMode=false,C=[],by={},flagIx={},idx=[],facts=null,map,stat=store.get('statK','dens'),globe=store.get('globe',true),stars=new Set(store.get('stars',[]));
 let region='All',sortBy='name',rankRev=false,filter='';
 /* ---------- figures ---------- */
 const nf=(v,d=0)=>v.toLocaleString('en-CA',{maximumFractionDigits:d});

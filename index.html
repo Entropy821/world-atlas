@@ -12,7 +12,6 @@
 <div id="map" aria-label="World map"></div>
 <div id="wait"><b>World atlas</b><span id="waitText">Loading map</span><i><u id="waitBar"></u></i></div>
 <div id="attr"></div>
-<button id="legend" hidden aria-label="Change the statistic"></button>
 <div id="tools">
 <button id="bLayers" aria-label="Basemap and layers"><svg viewBox="0 0 24 24"><path d="M12 3 2.500 8 12 13l9.500-5zM2.500 12 12 17l9.500-5M2.500 16 12 21l9.500-5"/></svg></button>
 <button id="bMe" aria-label="Show my location" hidden><svg viewBox="0 0 24 24"><path d="M21 3 3 10.500l7.500 3L13.500 21z"/></svg></button>
@@ -24,6 +23,7 @@
 <div id="busy" hidden><b id="busyT"></b><i><u id="busyBar"></u></i></div>
 <div id="toast" hidden role="status"></div>
 <input type="file" id="file" multiple hidden>
+<div id="statui" hidden><div class="seg" role="group"><a href="#countries">List</a><a href="#rankings">Rankings</a><a href="#statmap" aria-pressed="true">Map</a></div><div id="statbar"></div></div>
 <section id="card" hidden></section>
 <main id="page" hidden></main>
 <nav id="tabs">
@@ -38,6 +38,8 @@
 <script src="lib/maplibre-gl.js"></script><script src="lib/proj4.js"></script>
 <script src="js/core.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/basic.js"></script>
+<script src="js/stat.js"></script>
 <script src="js/map.js"></script>
 <script src="js/layers.js"></script>
 <script src="js/field.js"></script>
