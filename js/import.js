@@ -12,9 +12,9 @@ class Say extends Error{} // a message meant for the person
 /* ---------- stored maps ---------- */
 async function loadMaps(){try{for(const x of await pullAll('maps'))maps.set(x.id,x)}catch(e){console.warn(e)}
  stack=stack.filter(l=>AREA[l.k]||maps.has(l.k));for(const id of maps.keys())if(!layerOf(id))stack.unshift({k:id,on:true,o:1})}
-let clearPng;
+let clearPng;const emptyTile=async()=>{clearPng??=await new Promise(r=>canvas(1,1).toBlob(r));return clearPng.arrayBuffer()};
 function addMapProtocol(){maplibregl.addProtocol('imp',async p=>{const b=await pull('tiles',p.url.slice(6));
- if(b)return{data:await b.arrayBuffer()};clearPng??=await new Promise(r=>canvas(1,1).toBlob(r));return{data:await clearPng.arrayBuffer()}})}
+ if(b)return{data:await b.arrayBuffer()};return{data:await emptyTile()}})}
 function addMapLayer(x){if(map.getLayer(x.id))return;
  if(x.kind==='vector'){map.addSource(x.id,{type:'geojson',data:x.data});
   map.addLayer({id:x.id,type:'fill',source:x.id,filter:['==',['geometry-type'],'Polygon'],paint:{'fill-color':'#d9822b'}},'lakes');

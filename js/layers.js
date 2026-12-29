@@ -5,7 +5,7 @@ const layerName=l=>AREA[l.k]?.[0]||maps.get(l.k)?.name||'Imported map';
 const tog=(o,g)=>Object.entries(o).map(([k,[n]])=>`<label class="tog"><span>${n}${k==='offsets'&&!isOn('time')?'<small>Shows with the time zones map</small>':''}</span><input type="checkbox" data-s="${k}"${show[k]?' checked':''}></label>`).join('');
 function sheet(keep){
  const el=$('sheet'),y=keep?el.scrollTop:0,only=stack.filter(l=>l.on&&AREA[l.k]).map(l=>l.k);
- const P=[['relief','Relief'],['countries','Political'],['time','Time zones'],['stat','Statistics'],...(framed?[]:[['topo','Topo, online']])];
+ const P=[['relief','Relief'],['sat','Satellite'],['countries','Political'],['time','Time zones'],['stat','Statistics'],...(framed?[]:[['topo','Topo, online']])];
  el.innerHTML=`<div class="shd"><h2>Layers</h2><button class="x" aria-label="Close">${ico.x}</button></div>
  <div class="chips">${P.map(([k,n])=>`<button data-p="${k}" aria-pressed="${only.length===1&&only[0]===k}">${n}</button>`).join('')}</div>
  <h3>Maps, top to bottom</h3><div id="stk">${stack.map((l,i)=>`<div class="lay${l.on?'':' off'}"><label><input type="checkbox" data-l="${i}"${l.on?' checked':''}><b>${esc(layerName(l))}</b></label>${maps.has(l.k)?`<button class="ib" data-z="${l.k}" aria-label="Zoom to ${esc(layerName(l))}">${ico.zoom}</button>`:''}<button class="ib" data-u="${i}" aria-label="Move ${esc(layerName(l))} up"${i?'':' disabled'}>${ico.up}</button><button class="ib" data-d="${i}" aria-label="Move ${esc(layerName(l))} down"${i<stack.length-1?'':' disabled'}>${ico.down}</button>
