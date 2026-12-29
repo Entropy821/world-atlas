@@ -11,21 +11,21 @@ class Say extends Error{} // a message meant for the person
 
 /* ---------- stored maps ---------- */
 async function loadMaps(){try{for(const x of await pullAll('maps'))maps.set(x.id,x)}catch(e){console.warn(e)}
- stack=stack.filter(l=>AREA[l.k]||maps.has(l.k));for(const id of maps.keys())if(!layerOf(id))stack.unshift({k:id,on:true,o:1})}
+ for(const id of Object.keys(mapSt))if(!maps.has(id))delete mapSt[id];for(const id of maps.keys())mapSt[id]??={on:true,o:1}}
 let clearPng;const emptyTile=async()=>{clearPng??=await new Promise(r=>canvas(1,1).toBlob(r));return clearPng.arrayBuffer()};
 function addMapProtocol(){maplibregl.addProtocol('imp',async p=>{const b=await pull('tiles',p.url.slice(6));
  if(b)return{data:await b.arrayBuffer()};return{data:await emptyTile()}})}
 function addMapLayer(x){if(map.getLayer(x.id))return;
  if(x.kind==='vector'){map.addSource(x.id,{type:'geojson',data:x.data});
-  map.addLayer({id:x.id,type:'fill',source:x.id,filter:['==',['geometry-type'],'Polygon'],paint:{'fill-color':'#d9822b'}},'lakes');
-  map.addLayer({id:x.id+'-l',type:'line',source:x.id,paint:{'line-color':'#8a3d00','line-width':2}},'lakes');
-  map.addLayer({id:x.id+'-p',type:'circle',source:x.id,filter:['==',['geometry-type'],'Point'],paint:{'circle-radius':5,'circle-color':'#d9822b','circle-stroke-color':'#fff','circle-stroke-width':1.5}},'lakes');return}
+  map.addLayer({id:x.id,type:'fill',source:x.id,filter:['==',['geometry-type'],'Polygon'],paint:{'fill-color':'#d9822b'}},'grid');
+  map.addLayer({id:x.id+'-l',type:'line',source:x.id,paint:{'line-color':'#8a3d00','line-width':2}},'grid');
+  map.addLayer({id:x.id+'-p',type:'circle',source:x.id,filter:['==',['geometry-type'],'Point'],paint:{'circle-radius':5,'circle-color':'#d9822b','circle-stroke-color':'#fff','circle-stroke-width':1.5}},'grid');return}
  map.addSource(x.id,{type:'raster',tiles:[`imp://${x.id}/{z}/{x}/{y}`],tileSize:TILE/2,minzoom:x.z0,maxzoom:x.z1,bounds:x.bounds});
- map.addLayer({id:x.id,type:'raster',source:x.id,paint:{'raster-fade-duration':0}},'lakes')}
-const zoomToMap=id=>{const x=maps.get(id),l=layerOf(id);if(!l.on){l.on=true;paint()}map.fitBounds([[x.bounds[0],x.bounds[1]],[x.bounds[2],x.bounds[3]]],{padding:30,duration:calm?0:1000})};
-async function keep(x){await put('maps',x.id,x);maps.set(x.id,x);stack.unshift({k:x.id,on:true,o:1});addMapLayer(x);paint();location.hash='map';$('page').hidden=true;zoomToMap(x.id)}
+ map.addLayer({id:x.id,type:'raster',source:x.id,paint:{'raster-fade-duration':0}},'grid')}
+const zoomToMap=id=>{const x=maps.get(id);if(!mapSt[id].on){mapSt[id].on=true;paint()}map.fitBounds([[x.bounds[0],x.bounds[1]],[x.bounds[2],x.bounds[3]]],{padding:30,duration:calm?0:1000})};
+async function keep(x){await put('maps',x.id,x);maps.set(x.id,x);mapSt[x.id]={on:true,o:1};addMapLayer(x);paint();location.hash='map';$('page').hidden=true;zoomToMap(x.id)}
 async function dropMap(id){for(const s of['',...(maps.get(id).kind==='vector'?['-l','-p']:[])])if(map.getLayer(id+s))map.removeLayer(id+s);if(map.getSource(id))map.removeSource(id);
- maps.delete(id);stack=stack.filter(l=>l.k!==id);paint();await wipe('maps',id);await wipe('tiles',IDBKeyRange.bound(id+'/',id+'/\uffff'))}
+ maps.delete(id);delete mapSt[id];paint();await wipe('maps',id);await wipe('tiles',IDBKeyRange.bound(id+'/',id+'/\uffff'))}
 
 /* ---------- coordinate systems ---------- */
 let epsg;async function crsOf(code){epsg??=await lazy('epsg');const e=epsg[code];if(!e)throw new Say(`Coordinate system EPSG:${code} isn’t in the atlas.`);return{name:e[0],def:e[1]}}
@@ -181,7 +181,7 @@ async function overlays(d,files,name,tell){ // KMZ picture overlays, joined into
 /* ---------- matching a scan by hand ---------- */
 async function georef(src,name){
  const cv=await(async()=>{const k=Math.min(1,3000/Math.max(src.w,src.h)),c=canvas(Math.round(src.w*k),Math.round(src.h*k)),im=await src.region(0,0,src.w,src.h,c.width,c.height);c.getContext('2d').putImageData(im,0,0);return c})();
- location.hash='map';$('page').hidden=true;$('sheet').hidden=true;$('card').hidden=true;mode='geo';document.body.classList.add('geo');$('geo').hidden=false;map.resize();
+ location.hash='map';$('page').hidden=true;hideSheet();closeSearch();$('card').hidden=true;panel='';mode='geo';document.body.classList.add('geo');$('geo').hidden=false;map.resize();
  $('geo').innerHTML='<div id="gImg"></div><i class="ch"></i><div id="gBar"></div>';
  // the picture sits on a small second map, 0.1° wide, so it pans and pinches like any other
  const D=.1/cv.width,W=.1,H=D*cv.height,pairs=[],u=URL.createObjectURL(await new Promise(r=>cv.toBlob(r,'image/jpeg',.9))),m2=new maplibregl.Map({container:'gImg',attributionControl:false,dragRotate:false,pitchWithRotate:false,maxZoom:20,bounds:[[0,-H/2],[W,H/2]],style:{version:8,sources:{i:{type:'image',url:u,coordinates:[[0,H/2],[W,H/2],[W,-H/2],[0,-H/2]]},p:{type:'geojson',data:empty}},layers:[{id:'b',type:'background',paint:{'background-color':'#33444c'}},{id:'i',type:'raster',source:'i'},{id:'p',type:'circle',source:'p',paint:{'circle-radius':6,'circle-color':'#e0245e','circle-stroke-color':'#fff','circle-stroke-width':2}}]}});
