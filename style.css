@@ -4,6 +4,8 @@
 :root{color-scheme:light dark;--bg:light-dark(#fff,#14242c);--bg2:light-dark(#eaf1f3,#213640);--ink:light-dark(#12272f,#e9f1f3);--dim:light-dark(#4f666f,#9fb4bc);--line:light-dark(#d3dfe3,#2d444f);--water:light-dark(#0a6590,#1c84b5);--link:light-dark(#0a6590,#6cc3ea);--here:light-dark(#b3124f,#ff86ae);--bar:light-dark(#8cbdd1,#3b7691);--sea:#0d3b4f;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--tab:calc(54px + var(--sab));--lift:0 1px 2px #0003,0 3px 12px #0003}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html,body{height:100%;overscroll-behavior:none}
+/* iOS starts the installed app one status bar too short unless the page asks for the full screen; the background covers any strip that is left */
+html{background:var(--bg)}@media(display-mode:standalone),(display-mode:fullscreen){html,body{height:100vh}}
 body{margin:0;background:var(--sea);color:var(--ink);font:17px/1.4 Overpass,-apple-system,system-ui,sans-serif;overflow:hidden;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:0;text-align:start}
 button,nav,.shd{-webkit-user-select:none;user-select:none}
@@ -48,7 +50,7 @@ h1,h2,h3{line-height:1.12;margin:0;text-wrap:balance}b{font-weight:650}small{fon
 .fade{display:flex;align-items:center;gap:12px;font-size:15px;color:var(--dim);padding-bottom:8px}.fade input{flex:1;height:36px;accent-color:var(--water)}
 .act{display:flex;align-items:center;gap:14px;width:100%;min-height:58px;padding:8px 0;border-bottom:1px solid var(--line)}.act:last-child{border:0}.act svg{color:var(--link)}.act b,.act small{display:block}.act b{font-weight:600;padding-top:2px}.bad{color:var(--here)}
 /* pages */
-#page{position:fixed;z-index:5;inset:0 0 var(--tab);background:var(--bg);overflow:auto;padding:var(--sat) 0 32px;-webkit-overflow-scrolling:touch}
+#page{position:fixed;z-index:5;inset:0 0 var(--tab);background:var(--bg);overflow:auto;border-top:var(--sat) solid var(--bg);padding:0 0 32px;-webkit-overflow-scrolling:touch}
 #page>*{max-width:760px;margin-inline:auto;padding-inline:16px}#page>.list{padding-inline:0}#page>.seg{margin-inline:max(16px,calc((100% - 728px)/2));max-width:none;padding-inline:3px;margin-bottom:12px}
 #page>header{display:flex;align-items:center;gap:4px;min-height:64px;padding-top:10px}#page>header h1{flex:1}h1{font-size:34px;font-weight:800;letter-spacing:-.012em}
 #page h2{font-size:21px;font-weight:750;margin:30px auto 8px}#page .pad p{margin:0 0 10px}
