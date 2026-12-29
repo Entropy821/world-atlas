@@ -70,7 +70,7 @@ function edit(i,fresh){
  <label class="fd">Notes<textarea class="f" id="eT" rows="4"></textarea></label>${i.kind==='wp'?`<label class="fd">Photo${i.photo?' (replaces the saved one)':''}<input type="file" id="eP" accept="image/*"></label>`:''}
  <p id="eM" class="er" role="alert"></p><button class="go" id="eS">Save</button>${fresh?'':'<button class="go alt" id="eD">Delete</button>'}`;
  $('eN').value=i.name;$('eT').value=i.note||'';if(i.kind==='wp'){$('eC').value=fmtLL(i.ll);$('eE').value=i.ele??''}
- const was=$('eC')?.value;showSheet(()=>$('eS').click()); /* tapping the map keeps what was typed */ $('eX').onclick=hideSheet;
+ const was=$('eC')?.value;showSheet(()=>$('eS').click()); /* tapping the map keeps what was typed */ $('eX').onclick=()=>drop(el,hideSheet);
  el.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{col=b.dataset.c;el.querySelectorAll('[data-c]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
  $('eS').onclick=async()=>{
   if(i.kind==='wp'){if($('eC').value!==was){const ll=parseLL($('eC').value);if(!ll)return $('eM').textContent='Those coordinates couldn’t be read. Try 45.5, -73.6 or 18T 611000 5040000.';i.ll=ll}

@@ -1,4 +1,4 @@
-const V='atlas-1bd47181';
+const V='atlas-09a97a24';
 // Serves stored files first, so the atlas opens with no connection.
 // An update keeps every file already on the phone that hasn't changed, so nothing has to be downloaded twice.
 const hash=async r=>[...new Uint8Array(await crypto.subtle.digest('SHA-1',await r.arrayBuffer()))].map(b=>b.toString(16).padStart(2,'0')).join('').slice(0,10);
