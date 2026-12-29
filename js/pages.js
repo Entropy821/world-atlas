@@ -40,6 +40,10 @@ async function pageMore(){
 async function offline(){
  const o=$('off');if(!o)return;
  if(framed||!('serviceWorker'in navigator)||!self.caches){o.innerHTML='<h2>Offline</h2><p>This is a preview, so it needs a connection. Offline use, GPS, track recording and the detailed topographic map turn on in the installed version.</p>';return}
+ o.innerHTML='<h2>Offline</h2><p>Checking offline storage…</p>';
+ // files alone aren't enough: the background worker is what opens them with no connection, so never claim "ready" without it
+ const worker=await Promise.race([navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>true,()=>false),new Promise(r=>setTimeout(r,90000,false))]);if(!$('off'))return;
+ if(!worker){o.innerHTML='<h2>Not available offline</h2><p>This browser wouldn’t turn on offline storage. On iPhone, open the atlas in Safari (not a private tab), add it to your Home Screen, and check here again with a good connection.</p>';return}
  const list=await(await fetch('files.json')).json(),cache=await caches.open(list.v),have=new Set((await cache.keys()).map(r=>new URL(r.url).pathname)),path=f=>new URL(f,document.baseURI).pathname,todo=list.files.filter(f=>!have.has(path(f[0]))),mb=a=>nf(a.reduce((s,f)=>s+f[1],0)/1e6,0)+' MB';
  if(!todo.length){o.innerHTML='<h2>Ready offline</h2><p>All maps and country pages are stored on this device. Only the detailed topographic map needs a connection.</p>';return}
  o.innerHTML=`<h2>Use offline</h2><p>Store every map and country page on this device (${mb(todo)}).</p><button class="go" id="dl">Download</button><progress id="pr" max="${todo.length}" value="0" hidden></progress><p id="ds" role="status"></p>`;
