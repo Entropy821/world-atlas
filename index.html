@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>World atlas</title>
+<meta name="robots" content="noindex">
+<meta name="claude:search" content="A pocket world atlas with an interactive globe. Switch between shaded relief, countries, live time zones and statistics, add tectonic plates, rivers, peaks and landforms, look up every country and territory, and rank them by any figure. Import GeoPDF, GeoTIFF, KMZ, GPX and scanned maps, stack and fade layers, save waypoints with notes and photos, draw and measure tracks, and export GPX.">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Atlas"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0d3b4f">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="lib/maplibre-gl.css"><link rel="stylesheet" href="style.css">
+</head><body>
+<div id="map" aria-label="World map"></div>
+<div id="wait"><b>World atlas</b><span id="waitText">Loading map</span><i><u id="waitBar"></u></i></div>
+<header id="top"><input id="q" type="search" placeholder="Country, city, peak, landform" autocomplete="off" autocorrect="off" aria-label="Search"><div id="hits" hidden></div></header>
+<div id="tools">
+<button id="bLayers" aria-label="Map layers"><svg viewBox="0 0 24 24"><path d="M12 3 2.5 8 12 13l9.5-5zM2.5 12 12 17l9.5-5M2.5 16 12 21l9.5-5"/></svg></button>
+<button id="bGlobe" aria-label="Switch between globe and flat map"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5.500 5 12.500 0 18M12 3c-5 5.500-5 12.500 0 18"/></svg></button>
+<button id="bMe" aria-label="Show my location" hidden><svg viewBox="0 0 24 24"><path d="M21 3 3 10.500l7.500 3L13.500 21z"/></svg></button>
+<button id="bMark" aria-label="New waypoint"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.300-7-11.500a7 7 0 0 1 14 0C19 14.700 12 21 12 21zM12 7v5M9.500 9.500h5"/></svg></button>
+<button id="bDraw" aria-label="Measure or draw a track"><svg viewBox="0 0 24 24"><path d="M5 18 10 9l5 5 4-8"/><circle cx="5" cy="19" r="1.800"/><circle cx="19" cy="5" r="1.800"/></svg></button>
+</div>
+<div id="legend" hidden role="button" aria-label="Legend, tap to fold"><div id="legendIn"></div></div>
+<i id="cross" class="ch" hidden></i>
+<div id="rec" hidden><b>Recording</b><span id="recT"></span><button id="recS">Stop</button></div>
+<div id="geo" hidden></div>
+<div id="busy" hidden><b id="busyT"></b><i><u id="busyBar"></u></i></div>
+<div id="toast" hidden role="status"></div>
+<input type="file" id="file" multiple hidden>
+<section id="card" hidden></section>
+<section id="sheet" hidden role="dialog" aria-label="Map layers"></section>
+<main id="page" hidden></main>
+<nav id="tabs">
+<a href="#map"><svg viewBox="0 0 24 24"><path d="M3 6l6-2.500 6 2.500 6-2.500v14.500L15 20.500 9 18l-6 2.500zM9 3.500V18M15 6v14.500"/></svg>Map</a>
+<a href="#field"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.300-7-11.500a7 7 0 0 1 14 0C19 14.700 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg>Field</a>
+<a href="#countries"><svg viewBox="0 0 24 24"><path d="M5 21V4M5 4h13l-2.500 4.500L18 13H5"/></svg>Countries</a>
+<a href="#rankings"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h11M4 18h6"/></svg>Rankings</a>
+<a href="#more"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.500M12 7.500v.1"/></svg>About</a>
+</nav>
+<script src="lib/maplibre-gl.js"></script><script src="lib/proj4.js"></script>
+<script src="js/core.js"></script>
+<script src="js/map.js"></script>
+<script src="js/layers.js"></script>
+<script src="js/field.js"></script>
+<script src="js/import.js"></script>
+<script src="js/pages.js"></script>
+<script src="js/main.js"></script>
+</body></html>
